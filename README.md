@@ -98,6 +98,39 @@ If the board has already been moved, either:
 The board gets a different IP address on each network. If you use MQTT, check that its server
 is reachable from the new network.
 
+## Relay and climate pages
+
+The `switcher` folder adds two pages to a board that already runs Tasmota. They need no
+other server and load nothing from the internet.
+
+- `/switcher`: one button for relay 1, based on
+  [online-switcher](https://github.com/mperor/online-switcher)
+- `/climate`: temperature and humidity from a DHT11 with a chart, based on
+  [hum-temp-system](https://github.com/mperor/hum-temp-system)
+
+Example wiring, done with the USB cable unplugged:
+
+| Module | Pin | Board |
+|---|---|---|
+| DHT11 | VCC / DATA / GND | 3V3 / D4 / GND |
+| 5 V relay module | Vcc / In1 / Gnd | VIN / D26 / GND |
+
+Never connect mains voltage to a bare relay module.
+
+1. In **Configuration → Module**, set GPIO4 to `DHT11` and GPIO26 to `Relay` 1. If the relay
+   works the wrong way round, use `Relay_i` instead.
+2. In **Tools → Manage File system** (**Consoles** in some versions), upload `autoexec.be`,
+   `switcher.html` and `climate.html`. If the board already has its own `autoexec.be`, merge
+   the two files instead of overwriting it.
+3. Restart the board and open `http://<board IP>/switcher` or `http://<board IP>/climate`.
+   Both pages also have buttons on the Tasmota main page.
+
+The board saves a measurement every 5 minutes and keeps the last 24 hours in memory, so a
+restart clears the chart. Saving starts once the board has got the time from the internet.
+
+Anyone on the same network can use the relay unless you set a web admin password in
+**Configuration → Other**. Do not expose the board directly to the internet.
+
 ## Tests
 
 ```

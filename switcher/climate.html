@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humidity Temperature System</title>
+<style>
+* { box-sizing: border-box; }
+html { overflow-y: scroll; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 50px 16px 0;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: linear-gradient(to right, rgba(61, 181, 216, .8), rgba(255, 100, 100, .8)) fixed;
+}
+main { max-width: 1100px; margin: auto; }
+h1, h2, #time { font-weight: 300; }
+h1 { margin: 0 0 50px; font-size: 40px; }
+h2 { margin: 0; font-size: 40px; }
+hr { margin: 16px 0; border: 0; border-top: 1px dotted rgba(255, 255, 255, .25); }
+.label { margin: 20px 0 8px; font-size: 20px; font-weight: 500; }
+#time { min-height: 1.3em; margin: 0; font-size: 28px; }
+.values { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 120px; }
+.values > div { padding-top: 40px; }
+.hum { color: #006ed0; }
+.temp { color: #dc3545; }
+#hum, #temp { font-size: 60px; line-height: 1.5; }
+#chart { position: relative; height: 420px; margin: 20px 0 40px; }
+svg { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+svg text { font-size: 16px; }
+#legend {
+  position: absolute;
+  top: 0;
+  right: 60px;
+  padding: 2px 10px;
+  background: rgba(255, 255, 255, .2);
+  pointer-events: none;
+}
+footer { padding: 30px 0 20px; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>HUMIDITY TEMPERATURE SYSTEM</h1>
+<hr>
+<p class="label">LAST MEASUREMENT TIME</p>
+<p id="time" role="status">Connecting...</p>
+<div class="values">
+  <div class="hum"><h2>HUM [%]</h2><div id="hum" role="img">-</div></div>
+  <div class="temp"><h2>TEMP [&deg;C]</h2><div id="temp" role="img">-</div></div>
+</div>
+<p class="label" style="margin-top:40px">LAST MEASUREMENTS CHART</p>
+<div id="chart"></div>
+<hr>
+</main>
+<footer><a href="/switcher">Switcher</a> &middot; <a href="/">Tasmota</a></footer>
+<script>
+const $ = id => document.getElementById(id);
+const HUM = { column: 2, color: "#006ed0", span: 8 };
+const TEMP = { column: 1, color: "#dc3545", span: 4 };
+const GAP = 660; // Seconds without data after which the line is broken.
+const LEFT = 60, RIGHT = 60, TOP = 34, BOTTOM = 34;
+let live = [];   // Measurements seen by this page, so the chart moves between saved ones.
+let points = []; // [UTC time, temperature, humidity]
+let hovered = null;
+
+const clock = (time, seconds) => new Date(time * 1000).toLocaleTimeString([],
+  { hour: "2-digit", minute: "2-digit", ...(seconds && { second: "2-digit" }) });
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Rolls each digit from 0 to 9, starting from the last one, and stops at the value.
+async function rollDigit(digit, value) {
+  digit.style.visibility = "visible";
+  for (let k = 0; k <= 9; k++) {
+    digit.textContent = k;
+    await wait(60);
+  }
+  digit.textContent = value;
+}
+
+async function setValue(element, value) {
+  const text = String(value);
+  if (element.dataset.value === text) return;
+  element.dataset.value = text;
+  element.setAttribute("aria-label", text);
+  element.textContent = text;
+  if (!/\d/.test(text) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  element.innerHTML = [...text].map(c =>
+    /\d/.test(c) ? `<span style="visibility:hidden">${c}</span>` : c).join("");
+  for (const digit of [...element.children].reverse()) {
+    rollDigit(digit, digit.textContent);
+    await wait(300);
+  }
+}
+
+// Both axes have four equal steps in whole numbers, so they share the grid.
+function scale({ column, span }, height) {
+  const values = points.map(p => p[column]);
+  const min = Math.floor(Math.min(...values)), max = Math.ceil(Math.max(...values));
+  const step = Math.ceil(Math.max(span, max - min + 2) / 4);
+  const low = Math.floor((min + max) / 2) - 2 * step;
+  return {
+    ticks: [0, 1, 2, 3, 4].map(i => low + i * step),
+    y: v => height - BOTTOM - (v - low) / (4 * step) * (height - BOTTOM - TOP),
+  };
+}
+
+function draw() {
+  const chart = $("chart");
+  if (!points.length) {
+    chart.textContent = "Waiting for measurements...";
+    return;
+  }
+  const width = chart.clientWidth, height = chart.clientHeight;
+  const first = points[0][0], last = points[points.length - 1][0];
+  const x = t => LEFT + (last > first ? (t - first) / (last - first) : .5) * (width - LEFT - RIGHT);
+  const bottom = height - BOTTOM;
+  const scales = [scale(HUM, height), scale(TEMP, height)];
+  const label = (px, py, text, color, anchor) =>
+    `<text x="${px}" y="${py}" fill="${color}" text-anchor="${anchor}">${text}</text>`;
+
+  let svg = scales[0].ticks.map((tick, i) => {
+    const y = scales[0].y(tick);
+    return `<line x1="${LEFT}" x2="${width - RIGHT}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".6"/>` +
+      label(LEFT - 8, y + 5, tick, HUM.color, "end") +
+      label(width - RIGHT + 8, y + 5, scales[1].ticks[i], TEMP.color, "start");
+  }).join("");
+
+  const runs = [];
+  points.forEach((p, i) => {
+    if (!i || p[0] - points[i - 1][0] > GAP) runs.push([]);
+    runs[runs.length - 1].push(p);
+  });
+  [HUM, TEMP].forEach(({ column, color }, i) => {
+    const y = scales[i].y;
+    for (const run of runs) {
+      const line = run.map(p => x(p[0]).toFixed(1) + "," + y(p[column]).toFixed(1)).join(" ");
+      svg += `<polygon points="${x(run[0][0])},${bottom} ${line} ${x(run[run.length - 1][0])},${bottom}" fill="${color}" fill-opacity=".15"/>` +
+        `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="2"/>`;
+    }
+    const dots = points.length <= 60 ? points : [points[points.length - 1]];
+    for (const p of hovered === null ? dots : [...dots, points[hovered]])
+      svg += `<circle cx="${x(p[0])}" cy="${y(p[column])}" r="${p === points[hovered] ? 5 : 3}" fill="${color}"/>`;
+  });
+
+  const seconds = last - first < 600;
+  svg += label(LEFT, height - 8, clock(first, seconds), "#fff", "start");
+  if (last > first) svg += label(width - RIGHT, height - 8, clock(last, seconds), "#fff", "end");
+  const middle = (TOP + bottom) / 2;
+  svg += `<text transform="translate(16 ${middle}) rotate(-90)" fill="${HUM.color}" text-anchor="middle">Humidity [%]</text>` +
+    `<text transform="translate(${width - 16} ${middle}) rotate(90)" fill="${TEMP.color}" text-anchor="middle">Temperature [°C]</text>`;
+  chart.innerHTML = `<svg role="img" aria-label="Humidity and temperature over time">${svg}</svg>`;
+  if (hovered !== null) {
+    const [time, temperature, humidity] = points[hovered];
+    chart.insertAdjacentHTML("beforeend", `<div id="legend">${clock(time, true)} ` +
+      `<b class="hum">H: ${humidity} %</b> <b class="temp">T: ${temperature} °C</b></div>`);
+  }
+}
+
+function show({ now, history }) {
+  if (now) {
+    const time = Math.floor(Date.now() / 1000);
+    live = [...live, [time, ...now]].slice(-120);
+    $("time").textContent = new Date(time * 1000).toLocaleString();
+  } else {
+    $("time").textContent = "No data from the DHT11 sensor";
+  }
+  setValue($("temp"), now ? now[0] : "-");
+  setValue($("hum"), now ? now[1] : "-");
+  points = [...history, ...live].sort((a, b) => a[0] - b[0]);
+  draw();
+}
+
+async function refresh() {
+  try {
+    const response = await fetch("/climate/data", { signal: AbortSignal.timeout(4500) });
+    if (!response.ok) throw new Error(response.status);
+    show(await response.json());
+  } catch (error) {
+    $("time").textContent = "No connection, retrying...";
+  }
+}
+
+$("chart").addEventListener("pointermove", event => {
+  if (!points.length) return;
+  const box = $("chart").getBoundingClientRect();
+  const part = (event.clientX - box.left - LEFT) / (box.width - LEFT - RIGHT);
+  const time = points[0][0] + part * (points[points.length - 1][0] - points[0][0]);
+  hovered = points.reduce((best, p, i) =>
+    Math.abs(p[0] - time) < Math.abs(points[best][0] - time) ? i : best, 0);
+  draw();
+});
+$("chart").addEventListener("pointerleave", () => { hovered = null; draw(); });
+addEventListener("resize", draw);
+
+draw();
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+</script>
+</body>
+</html>

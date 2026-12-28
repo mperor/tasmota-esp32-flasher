@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ONLINE SWITCHER</title>
+<style>
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  margin: 0;
+  padding-top: 50px;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: #333;
+  transition: background .8s;
+}
+body.on { background: #f3ca27; color: #333; }
+h1 { margin: 0 0 50px; font-weight: 300; text-transform: uppercase; }
+button {
+  padding: 20px 60px;
+  border: 2px solid #f3ca27;
+  border-radius: .4em;
+  font: 600 20px system-ui, sans-serif;
+  text-transform: uppercase;
+  color: #333;
+  background: #f3ca27;
+  cursor: pointer;
+  transition: .2s;
+}
+body.on button { border-color: #333; color: #fff; background: #333; }
+button:disabled { opacity: .5; cursor: default; }
+p { min-height: 1.5em; margin: 24px 0; }
+footer { margin-top: auto; padding: 20px 0; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>Online Switcher</h1>
+<button id="switch" disabled>toggle</button>
+<p id="message" role="status">Connecting...</p>
+<footer><a href="/climate">Climate</a> &middot; <a href="/">Tasmota</a></footer>
+<script>
+const button = document.getElementById("switch");
+const message = document.getElementById("message");
+let isOn = false;
+let latest = 0;
+
+function show(state) {
+  const ready = state.switchOn !== null;
+  isOn = state.switchOn === true;
+  document.body.classList.toggle("on", isOn);
+  button.disabled = !ready;
+  message.textContent = ready ? (isOn ? "On" : "Off") : "No relay configured";
+}
+
+async function request(url, options) {
+  // A click may overtake a refresh: only the newest request updates the page.
+  const id = ++latest;
+  try {
+    const response = await fetch(url, { ...options, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error(response.status);
+    const state = await response.json();
+    if (id === latest) show(state);
+  } catch (error) {
+    if (id !== latest) return;
+    button.disabled = true;
+    message.textContent = "No connection, retrying...";
+  }
+}
+
+const refresh = () => request("/switcher/state");
+
+button.addEventListener("click", () => {
+  button.disabled = true;
+  request("/switcher/state?on=" + (isOn ? 0 : 1), { method: "POST" });
+});
+
+refresh();
+// Picks up changes made by timers, rules and other browsers.
+setInterval(() => { if (!document.hidden) refresh(); }, 3000);
+</script>
+</body>
+</html>
