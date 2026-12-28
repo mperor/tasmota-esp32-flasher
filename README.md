@@ -73,3 +73,7 @@ Press **EN** once after flashing, then use either method. Most ESP32 chips only 
 ```
 python -m unittest -v
 ```
+
+## License
+
+[MIT](LICENSE). Tasmota itself is downloaded separately and has its own license.
