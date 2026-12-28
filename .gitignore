@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+firmware/
+.env
+.idea/
+.vscode/
+.claude/settings.local.json

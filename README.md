@@ -1,0 +1,75 @@
+# Tasmota ESP32 flasher
+
+A small command-line tool that installs [Tasmota](https://github.com/arendst/Tasmota)
+on an ESP32 board over USB. It is meant for boards that fail in the web installer: it
+retries at lower speeds, detects the chip and picks the matching firmware.
+
+Supported chips: ESP32 (including single-core), S2, S3, C2, C3, C5, C6 and C61, with at
+least 4 MB of flash.
+
+## Setup
+
+Requires Python 3.10 or newer.
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Linux and macOS:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+The commands below say `python` for short. Use the same `.venv` path as above.
+
+## Flashing
+
+Close the web installer, Arduino IDE and any serial monitor first. Disconnect everything
+wired to the board's pins.
+
+```
+python flash.py ports
+python flash.py info --port COM5
+python flash.py flash --port COM5
+```
+
+You can leave out `--port` when only one USB serial device is connected. `flash` asks for
+confirmation before it writes. Add `--erase` to wipe the whole flash first, including any
+saved settings.
+
+If the port is missing or cannot be opened on Windows, the USB driver may be the cause. For
+boards with a CP210x USB chip, installing **CP210x Windows Drivers** (v6.7.6) from the
+[Silicon Labs download page](https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers)
+fixed the port connection on our board.
+
+If the board does not respond, put it into download mode: hold **BOOT**, tap **EN**, then
+release **BOOT**.
+
+If it still fails with `Wrong boot mode detected (0x13)`, hold **BOOT** before starting the
+command and keep holding it until the command finishes, without touching **EN**. `esptool`
+resets the board when it connects, which can cancel download mode set by hand.
+
+Tested on an ESP32-D0WD-V3 (revision 3.1) board with 4 MB of flash and a CP210x USB chip.
+It needed **BOOT** held as above, and `flash` worked without `--erase`.
+
+## Wi-Fi
+
+Press **EN** once after flashing, then use either method. Most ESP32 chips only support
+2.4 GHz networks.
+
+- Over USB: run `python flash.py wifi`. The password is not displayed or saved on the
+  computer.
+- By phone: join the `tasmota-XXXXXX` network and open <http://192.168.4.1>.
+
+`python flash.py monitor` shows the board's log, including its IP address.
+
+## Tests
+
+```
+python -m unittest -v
+```
