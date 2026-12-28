@@ -98,15 +98,32 @@ If the board has already been moved, either:
 The board gets a different IP address on each network. If you use MQTT, check that its server
 is reachable from the new network.
 
-## Relay and climate pages
+## Customization
 
-The `switcher` folder adds two pages to a board that already runs Tasmota. They need no
-other server and load nothing from the internet.
+Tasmota on ESP32 can serve your own pages, written in HTML and its built-in Berry scripting
+language. The `switcher` folder is an example with two pages, installed together. They need
+no other server and load nothing from the internet.
 
-- `/switcher`: one button for relay 1, based on
-  [online-switcher](https://github.com/mperor/online-switcher)
-- `/climate`: temperature and humidity from a DHT11 with a chart, based on
-  [hum-temp-system](https://github.com/mperor/hum-temp-system)
+### Online Switcher
+
+One button for relay 1 at `/switcher`. Based on
+[mperor/online-switcher](https://github.com/mperor/online-switcher), originally written for
+a Raspberry Pi.
+
+| Off | On |
+|---|---|
+| ![Switcher page, relay off](docs/switcher-off.png) | ![Switcher page, relay on](docs/switcher-on.png) |
+
+### Humidity Temperature System
+
+DHT11 temperature and humidity with a 24-hour chart at `/climate`. Based on
+[mperor/hum-temp-system](https://github.com/mperor/hum-temp-system).
+
+<img src="docs/climate.png" alt="Climate page with a chart" width="600">
+
+The preview shows sample data.
+
+### Installing the pages
 
 Example wiring, done with the USB cable unplugged:
 
