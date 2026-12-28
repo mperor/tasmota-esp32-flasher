@@ -68,6 +68,29 @@ Press **EN** once after flashing, then use either method. Most ESP32 chips only 
 
 `python flash.py monitor` shows the board's log, including its IP address.
 
+### Moving the board to another network
+
+The firmware stays as it is; only the Wi-Fi settings change. By default, a board that cannot
+find its saved network keeps searching and does not open the `tasmota-XXXXXX` network again,
+so prepare it before you move it.
+
+**Recommended: add a second network.** Open the board's IP address in a browser, go to
+**Configuration → WiFi** and enter the other network as **AP2**. The board then works in both
+places and keeps all its settings.
+
+If you do not know the other network's password, enter `Reset 1` in the Tasmota console
+instead. This restores the default settings, including pins and MQTT, and the
+`tasmota-XXXXXX` network appears again for setup.
+
+If the board has already been moved, either:
+
+- run `python flash.py wifi` over USB, which replaces the first saved network, or
+- switch the power off and on 7 times, less than 10 seconds apart, and then leave it on.
+  This also restores the default settings.
+
+The board gets a different IP address on each network. If you use MQTT, check that its server
+is reachable from the new network.
+
 ## Tests
 
 ```
