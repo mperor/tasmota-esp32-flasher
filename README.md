@@ -54,8 +54,15 @@ If it still fails with `Wrong boot mode detected (0x13)`, hold **BOOT** before s
 command and keep holding it until the command finishes, without touching **EN**. `esptool`
 resets the board when it connects, which can cancel download mode set by hand.
 
-Tested on an ESP32-D0WD-V3 (revision 3.1) board with 4 MB of flash and a CP210x USB chip.
-It needed **BOOT** held as above, and `flash` worked without `--erase`.
+### Tested hardware
+
+- Board: 30-pin ESP32 DevKit V1 style (DOIT-compatible pinout) with micro-USB and **BOOT**
+  and **EN** buttons, plugged into a screw terminal adapter
+- Chip: ESP32-D0WD-V3 (revision 3.1), 4 MB of flash
+- USB chip: CP210x
+- Software: Tasmota 16.1.0 (`tasmota32`), flashed from Windows 11
+
+This board needed **BOOT** held as above, and `flash` worked without `--erase`.
 
 ## Wi-Fi
 
