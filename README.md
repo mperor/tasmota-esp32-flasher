@@ -101,7 +101,7 @@ is reachable from the new network.
 ## Customization
 
 Tasmota on ESP32 can serve your own pages, written in HTML and its built-in Berry scripting
-language. The `switcher` folder is an example with two pages, installed together. They need
+language. The `switcher` folder is an example with three pages, installed together. They need
 no other server and load nothing from the internet.
 
 ### Online Switcher
@@ -123,6 +123,13 @@ DHT11 temperature and humidity with a 24-hour chart at `/climate`. Based on
 
 The preview shows sample data.
 
+### Online Color
+
+A color wheel, a brightness slider and a power button for an RGB LED at `/color`. The page background follows
+the LED. Choosing a color turns the LED on and stops a running `Scheme` effect.
+
+<img src="docs/color.png" alt="Color wheel page with a blue light" width="400">
+
 ### Installing the pages
 
 Example wiring, done with the USB cable unplugged:
@@ -131,21 +138,26 @@ Example wiring, done with the USB cable unplugged:
 |---|---|---|
 | DHT11 | VCC / DATA / GND | 3V3 / D4 / GND |
 | 5 V relay module | Vcc / In1 / Gnd | VIN / D26 / GND |
+| RGB LED module (common anode, with resistors) | V / R / G / B | 3V3 / D25 / D33 / D32 |
+
+On this LED module `G` is green, not ground. GPIO34, 35, 36 and 39 are inputs only and cannot
+drive an LED.
 
 Never connect mains voltage to a bare relay module.
 
 1. In **Configuration → Module**, set GPIO4 to `DHT11` and GPIO26 to `Relay` 1. If the relay
-   works the wrong way round, use `Relay_i` instead.
+   works the wrong way round, use `Relay_i` instead. For the LED, set GPIO25, GPIO33 and
+   GPIO32 to `PWM_i` 1, 2 and 3 (`PWM` for a common cathode LED).
 2. In **Tools → Manage File system** (**Consoles** in some versions), upload `autoexec.be`,
-   `switcher.html` and `climate.html`. If the board already has its own `autoexec.be`, merge
-   the two files instead of overwriting it.
-3. Restart the board and open `http://<board IP>/switcher` or `http://<board IP>/climate`.
-   Both pages also have buttons on the Tasmota main page.
+   `switcher.html`, `climate.html` and `color.html`. If the board already has its own
+   `autoexec.be`, merge the two files instead of overwriting it.
+3. Restart the board and open `http://<board IP>/switcher`, `/climate` or `/color`.
+   The pages also have buttons on the Tasmota main page.
 
 The board saves a measurement every 5 minutes and keeps the last 24 hours in memory, so a
 restart clears the chart. Saving starts once the board has got the time from the internet.
 
-Anyone on the same network can use the relay unless you set a web admin password in
+Anyone on the same network can use the relay and the LED unless you set a web admin password in
 **Configuration → Other**. Do not expose the board directly to the internet.
 
 ## Tests

@@ -1,10 +1,13 @@
-# Two pages served by Tasmota:
+# Three pages served by Tasmota:
 #   /switcher  one button for relay 1
 #   /climate   DHT11 temperature and humidity with a 24-hour chart
-# Tasmota runs this file at startup. It needs switcher.html and climate.html next to it.
+#   /color     color and brightness of an RGB light
+# Tasmota runs this file at startup. It needs switcher.html, climate.html and color.html
+# next to it.
 
 import webserver
 import json
+import light
 
 class Switcher
   static var HISTORY_SIZE = 288   # 24 hours, one measurement every 5 minutes
@@ -29,12 +32,16 @@ class Switcher
     webserver.on("/switcher/state", / -> self.post_state(), webserver.HTTP_POST)
     webserver.on("/climate", / -> self.page("climate.html"), webserver.HTTP_GET)
     webserver.on("/climate/data", / -> self.get_climate(), webserver.HTTP_GET)
+    webserver.on("/color", / -> self.page("color.html"), webserver.HTTP_GET)
+    webserver.on("/color/state", / -> self.get_color(), webserver.HTTP_GET)
+    webserver.on("/color/state", / -> self.post_color(), webserver.HTTP_POST)
   end
 
   # Adds buttons to the Tasmota main page.
   def web_add_main_button()
     webserver.content_send("<p></p><form action='/switcher' method='get'><button>Online Switcher</button></form>")
     webserver.content_send("<p></p><form action='/climate' method='get'><button>Humidity Temperature</button></form>")
+    webserver.content_send("<p></p><form action='/color' method='get'><button>Online Color</button></form>")
   end
 
   # Returns [temperature, humidity], or nil without a working DHT11.
@@ -99,6 +106,47 @@ class Switcher
       separator = ","
     end
     webserver.content_send("]}")
+    webserver.content_close()
+  end
+
+  # Returns the RGB light state, or nil without an RGB light.
+  def color()
+    var state = light.get()
+    if !isinstance(state, map) || !state.contains("hue") return nil end
+    return {
+      "on": state["power"],
+      "hue": state["hue"],
+      "sat": tasmota.scale_uint(state["sat"], 0, 255, 0, 100),
+      "bri": tasmota.scale_uint(state["bri"], 0, 255, 0, 100)
+    }
+  end
+
+  def get_color()
+    if !webserver.check_privileged_access() return end
+    self.send_color()
+  end
+
+  # Takes either on=0, or hue (0-359) with sat and bri (0-100), which also turns the light on.
+  def post_color()
+    if !webserver.check_privileged_access() return end
+    if self.color() != nil
+      if webserver.arg("on") == "0"
+        light.set({"power": false})
+      elif webserver.has_arg("hue") && webserver.has_arg("sat") && webserver.has_arg("bri")
+        # A running color effect would replace the chosen color.
+        var scheme = tasmota.cmd("Scheme", true)
+        if isinstance(scheme, map) && scheme.find("Scheme", 0) != 0 tasmota.cmd("Scheme 0", true) end
+        # int() keeps anything but numbers out of the command.
+        tasmota.cmd(format("HSBColor %d,%d,%d", int(webserver.arg("hue")),
+          int(webserver.arg("sat")), int(webserver.arg("bri"))), true)
+      end
+    end
+    self.send_color()
+  end
+
+  def send_color()
+    webserver.content_open(200, "application/json")
+    webserver.content_send(json.dump(self.color()))
     webserver.content_close()
   end
 end
